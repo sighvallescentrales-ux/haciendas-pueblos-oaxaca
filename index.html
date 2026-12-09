@@ -220,7 +220,7 @@ function renderPhotoGallery(kind,title,actual,historical,index){
   items.sort((a,b)=>a.path.localeCompare(b.path,'es')).forEach(file=>{
    const filename=file.path.split('/').pop();
    const label=filename.replace(/\.[^.]+$/,'').replace(/_/g,' ');
-   target.insertAdjacentHTML('beforeend','<div class="gallery-item"><img class="gallery-photo" tabindex="0" role="button" aria-label="Ampliar fotografía" loading="lazy" src="'+safe(urlFor(file.path))+'" alt="'+safe((isHistorical?'Fotografía histórica de ':'Fotografía actual de ')+title)+'"><div class="gallery-caption"><span class="badge '+(isHistorical?'historica':'')+'">'+(isHistorical?'Fotografía histórica':'Fotografía actual')+'</span><br>'+safe(label)+'</div></div>');
+   target.insertAdjacentHTML('beforeend','<div class="gallery-item"><img class="gallery-photo" tabindex="0" role="button" aria-label="Ampliar fotografía" loading="lazy" src="'+safe(urlFor(file.path))+'" alt="'+safe((isHistorical?'Fotografía histórica de ':'Fotografía actual de ')+title)+'"><div class="gallery-caption"><span class="badge '+(isHistorical?'historica':'')+'">'+(isHistorical?'Fotografía histórica':'Fotografía actual')+'</span></div></div>');
    if(isHistorical)target.insertAdjacentHTML('beforeend','<div class="rights">'+RIGHTS+'</div>');
   });
  };
