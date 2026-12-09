@@ -155,7 +155,12 @@ function showPanel(kind,p,title){
 }
 async function loadJSON(path){const res=await fetch(path);if(!res.ok)throw Error('No se pudo cargar '+path);return res.json()}
 function propertyPopup(kind,p){
- const preferred=kind==='distritos'?['Nombre','nombre','NOM_DIST','Distrito']:kind==='municipios'?['NOMGEO','NOM_MUN','Municipio','Nombre']:['NOM_NUC','NOM_EJIDO','MUNICIPIO','Nombre','NOMGEO'];
+ if(kind==='distritos'){
+  const name=p.Nombre||p.NOM_DIST||'Distrito';
+  const description=p['Descripción']||p.Descripcion||p.descripcion||'';
+  return '<div class="feature-popup"><strong>'+safe(name)+'</strong>'+(description?'<p>'+safe(description)+'</p>':'')+'</div>';
+ }
+ const preferred=kind==='municipios'?['NOMGEO','NOM_MUN','Municipio','Nombre']:['NOM_NUC','NOM_EJIDO','MUNICIPIO','Nombre','NOMGEO'];
  let title='Información de la capa';for(const k of preferred){if(p[k]){title=p[k];break}}
  const rows=Object.entries(p).filter(([,v])=>v!==null&&v!==undefined&&String(v).trim()!=='').map(([k,v])=>'<tr><th>'+safe(k)+'</th><td>'+safe(v)+'</td></tr>').join('');
  return '<div class="feature-popup"><strong>'+safe(title)+'</strong><table>'+rows+'</table></div>';
