@@ -96,7 +96,7 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
   <section class="summary" aria-label="Registros del mapa">
     <div class="stat"><strong id="hCount">—</strong><span>cascos</span></div>
     <div class="stat"><strong id="pCount">—</strong><span>pueblos</span></div>
-    <div class="stat"><strong id="photoCount">-</strong><span>fotos locales</span></div>
+    <div class="stat"><strong id="photoCount">auto</strong><span>fotos por carpeta</span></div>
   </section>
   <section class="results" id="results"><div class="result-head"><span>Registros</span><span id="resultCount">cargando…</span></div></section>
 </aside>
@@ -119,6 +119,7 @@ L.control.zoom({position:'bottomright'}).addTo(map);
 const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri'});
 const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
 const layers={}, records={hacienda:[],pueblo:[]}, allFeatures=[];
+let photoIndexPromise=null,panelSequence=0;
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const escURL=v=>String(v??'').replace(/\\/g,'/');
@@ -127,6 +128,7 @@ function val(p,...keys){for(const k of keys)if(p[k]!==undefined&&p[k]!==null&&St
 function markerIcon(kind){const pueblo=kind==='pueblo';const color=pueblo?'#607b70':'#ad7137';const shape=pueblo?'border-radius:2px;transform:rotate(45deg);':'border-radius:50%;';return L.divIcon({className:'',html:'<span style="display:block;width:15px;height:15px;border:2px solid #fff;'+shape+'background:'+color+';box-shadow:0 1px 5px #172b2466"></span>',iconSize:[15,15],iconAnchor:[7,7]})}
 function openFeature(kind,f,layer){const p=f.properties||{}; const title=kind==='hacienda'?val(p,'Hacienda','hacienda')||'Hacienda sin nombre':val(p,'NOMGEO','nomgeo')||'Pueblo sin nombre'; map.setView(layer.getLatLng?layer.getLatLng():layer.getBounds().getCenter(),Math.max(map.getZoom(),13)); showPanel(kind,p,title)}
 function showPanel(kind,p,title){
+ const requestId=++panelSequence;
  const el=document.getElementById('panel'),body=document.getElementById('panelBody');
  document.getElementById('panelType').textContent=kind==='hacienda'?'Casco de hacienda':'Pueblo';
  const place=kind==='hacienda'?val(p,'Municipio'):val(p,'AMBITO');
@@ -134,24 +136,78 @@ function showPanel(kind,p,title){
  let html='<h2>'+safe(title)+'</h2><div class="location">'+safe(place||'Valles Centrales de Oaxaca')+'</div><div class="section-title">Datos del registro</div><div class="details">';
  rows.forEach(r=>{if(r[1])html+='<div class="detail"><b>'+safe(r[0])+'</b><span>'+safe(r[1])+'</span></div>'});
  html+='</div>';
- const gallery=(window.galleryData||{})[kind+':'+norm(title)]||{};
- const actual=gallery.actuales||[], historical=gallery.historicas||[];
- const entityFolder='data/imagenes/'+(kind==='hacienda'?'haciendas':'pueblos')+'/'+slug(title)+'/';
- html+='<div class="section-title">Fotografías</div>';
- function renderImages(items,isHistorical){items.forEach(item=>{
-   html+='<div class="gallery-item"><img loading="lazy" src="'+safe(escURL(item.archivo))+'" alt="'+safe(item.alt||title)+'"><div class="gallery-caption"><span class="badge '+(isHistorical?'historica':'')+'">'+(isHistorical?'Fotografía histórica':'Fotografía actual')+'</span><br>'+safe(item.pie||'')+(item.anio?' · '+safe(item.anio):'')+'</div></div>';
-   if(isHistorical)html+='<div class="rights">'+RIGHTS+'</div>';
- })}
- renderImages(actual,false);renderImages(historical,true);
- if(!actual.length&&!historical.length){
-   const oldPhoto=Boolean(val(p,'Foto'));
-   const note=oldPhoto?'La capa original tiene un registro en el campo Foto. Para esta propuesta no se abre ese enlace externo: agrega la imagen autorizada como archivo local en GitHub.':'Aún no hay fotografías locales en la galería. Puedes incorporarlas gradualmente.';
-   html+='<div class="folder-note">'+note+'<code>'+safe(entityFolder)+'actuales/</code><code>'+safe(entityFolder)+'historicas/</code></div>';
- }
+ html+='<div class="section-title">Fotografías</div><div class="empty" id="photoStatus">Buscando imágenes en las carpetas de GitHub…</div><div id="photoGallery"></div>';
  if(kind==='hacienda'){
    const video=val(p,'Video');if(video)html+='<div class="section-title">Material audiovisual</div><a href="'+safe(video)+'" target="_blank" rel="noopener">Ver video ↗</a>';
  }
  body.innerHTML=html;el.classList.add('open');
+ loadPhotoIndex().then(index=>{
+  if(requestId!==panelSequence)return;
+  const folder='data/imagenes/'+(kind==='hacienda'?'haciendas':'pueblos')+'/'+slug(title)+'/';
+  const actual=index.files.filter(f=>f.path.startsWith(folder+'actuales/')&&isImageFile(f.path));
+  const historical=index.files.filter(f=>f.path.startsWith(folder+'historicas/')&&isImageFile(f.path));
+  renderPhotoGallery(kind,title,actual,historical,index);
+ }).catch(error=>{
+  if(requestId!==panelSequence)return;
+  const status=document.getElementById('photoStatus');
+  if(status)status.textContent='No se pudieron consultar las imágenes del repositorio. Verifica que el repositorio sea público y vuelve a cargar la página.';
+  console.warn(error);
+ });
+}
+function isImageFile(path){return /\.(jpe?g|png|webp|gif)$/i.test(path)}
+async function loadPhotoIndex(){
+ if(photoIndexPromise)return photoIndexPromise;
+ photoIndexPromise=(async()=>{
+  const hostParts=location.hostname.split('.');
+  const owner=hostParts[0];
+  const pathParts=location.pathname.split('/').filter(Boolean);
+  const repo=pathParts[0]||owner+'.github.io';
+  const cacheKey='geoportal-photo-index:'+owner+'/'+repo;
+  try{
+   const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');
+   if(cached&&Date.now()-cached.savedAt<30000)return cached.index;
+  }catch{}
+  const headers={Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
+  const repoResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo),{headers});
+  if(!repoResponse.ok)throw Error('No se pudo consultar el repositorio de GitHub.');
+  const repoInfo=await repoResponse.json();
+  const branch=repoInfo.default_branch||'main';
+  const commitResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/commits/'+encodeURIComponent(branch),{headers});
+  if(!commitResponse.ok)throw Error('No se pudo leer la rama publicada del repositorio.');
+  const commitInfo=await commitResponse.json();
+  const treeSha=commitInfo.commit&&commitInfo.commit.tree&&commitInfo.commit.tree.sha;
+  if(!treeSha)throw Error('GitHub no devolvió el índice de archivos de la rama.');
+  const treeResponse=await fetch('https://api.github.com/repos/'+encodeURIComponent(owner)+'/'+encodeURIComponent(repo)+'/git/trees/'+encodeURIComponent(treeSha)+'?recursive=1',{headers});
+  if(!treeResponse.ok)throw Error('No se pudo leer el listado de archivos del repositorio.');
+  const tree=await treeResponse.json();
+  if(tree.truncated)throw Error('El repositorio es demasiado grande para listar sus imágenes de una sola vez.');
+  const index={owner,repo,branch,files:(tree.tree||[]).filter(f=>f.type==='blob'&&f.path.startsWith('data/imagenes/')&&isImageFile(f.path)).map(f=>({path:f.path}))};
+  try{sessionStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),index}))}catch{}
+  return index;
+ })();
+ try{return await photoIndexPromise}catch(error){photoIndexPromise=null;throw error}
+}
+function renderPhotoGallery(kind,title,actual,historical,index){
+ const status=document.getElementById('photoStatus'),target=document.getElementById('photoGallery');
+ if(!target)return;
+ if(status)status.remove();
+ const rawPath=path=>path.split('/').map(encodeURIComponent).join('/');
+ const urlFor=path=>'https://raw.githubusercontent.com/'+encodeURIComponent(index.owner)+'/'+encodeURIComponent(index.repo)+'/'+encodeURIComponent(index.branch)+'/'+rawPath(path);
+ const addGroup=(items,isHistorical)=>{
+  if(!items.length)return;
+  target.insertAdjacentHTML('beforeend','<div class="section-title">'+(isHistorical?'Fotografías históricas':'Fotografías actuales')+'</div>');
+  items.sort((a,b)=>a.path.localeCompare(b.path,'es')).forEach(file=>{
+   const filename=file.path.split('/').pop();
+   const label=filename.replace(/\.[^.]+$/,'').replace(/_/g,' ');
+   target.insertAdjacentHTML('beforeend','<div class="gallery-item"><img loading="lazy" src="'+safe(urlFor(file.path))+'" alt="'+safe((isHistorical?'Fotografía histórica de ':'Fotografía actual de ')+title)+'"><div class="gallery-caption"><span class="badge '+(isHistorical?'historica':'')+'">'+(isHistorical?'Fotografía histórica':'Fotografía actual')+'</span><br>'+safe(label)+'</div></div>');
+   if(isHistorical)target.insertAdjacentHTML('beforeend','<div class="rights">'+RIGHTS+'</div>');
+  });
+ };
+ addGroup(actual,false);addGroup(historical,true);
+ if(!actual.length&&!historical.length){
+  const base='data/imagenes/'+(kind==='hacienda'?'haciendas':'pueblos')+'/'+slug(title)+'/';
+  target.innerHTML='<div class="folder-note">No hay imágenes en estas carpetas todavía. Cuando subas fotos JPG, PNG o WebP y publiques los cambios, aparecerán aquí automáticamente.<code>'+safe(base+'actuales/')+'</code><code>'+safe(base+'historicas/')+'</code></div>';
+ }
 }
 async function loadJSON(path){const res=await fetch(path);if(!res.ok)throw Error('No se pudo cargar '+path);return res.json()}
 function propertyPopup(kind,p){
@@ -190,11 +246,9 @@ async function init(){
  layers.distritos.addTo(map);layers.pueblos.addTo(map);layers.hacienda.addTo(map);
  L.control.layers({'Calles':streets,'Satélite':satellite},{'Distritos':layers.distritos,'Municipios':layers.municipios,'Ejidos':layers.ejidos,'Comunal':layers.comunal,'Pueblos':layers.pueblos,'Cascos de hacienda':layers.hacienda},{collapsed:true,position:'topleft'}).addTo(map);
  const b=layers.distritos.getBounds();if(b.isValid())map.fitBounds(b,{padding:[24,24]});
- const gallery=await loadJSON('data/galerias-fotograficas.json').catch(()=>({}));
- window.galleryData=gallery;
  document.getElementById('hCount').textContent=records.hacienda.length;
  document.getElementById('pCount').textContent=records.pueblo.length;
- document.getElementById('photoCount').textContent=Object.values(gallery).reduce((n,g)=>n+(g.actuales||[]).length+(g.historicas||[]).length,0);
+ document.getElementById('photoCount').textContent='auto';
  renderList();document.getElementById('loading').classList.add('hide');
 }
 let activeKind='all',query='';
