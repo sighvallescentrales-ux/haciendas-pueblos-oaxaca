@@ -23,6 +23,8 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
 .searchrow input:focus{border-color:var(--ochre);box-shadow:0 0 0 3px #c58b4230}
 .btn{border:0;border-radius:9px;background:var(--pine2);color:white;padding:10px 13px;font-weight:650}
 .btn:hover{background:var(--pine)}
+.clear-btn{border:1px solid #cfd6cf;border-radius:9px;background:#fff;color:#34423b;padding:10px 11px;font-weight:600;white-space:nowrap}
+.clear-btn:hover{background:#e8ece5;border-color:#aabdaf}
 .filters{display:flex;gap:7px;flex-wrap:wrap;margin-top:11px}
 .chip{border:1px solid #d4dbd3;background:#fff;color:#38473f;border-radius:20px;padding:6px 10px;font-size:12px}
 .chip.active{background:#e4ece5;border-color:#aabdaf;color:var(--pine);font-weight:700}
@@ -101,7 +103,7 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
     <h1>Geoportal-Pueblos y cascos</h1>
   </header>
   <section class="tools" aria-label="Búsqueda y filtros">
-    <div class="searchrow"><input id="search" type="search" placeholder="Buscar hacienda, pueblo o municipio" aria-label="Buscar en el geoportal"><button class="btn" id="searchBtn">Buscar</button></div>
+    <div class="searchrow"><input id="search" type="search" placeholder="Buscar hacienda, pueblo o municipio" aria-label="Buscar en el geoportal"><button class="btn" id="searchBtn">Buscar</button><button class="clear-btn" id="clearSearch" type="button" title="Limpiar busqueda">Limpiar</button></div>
     <div class="filters">
       <button class="chip active" data-kind="all">Todo</button>
       <button class="chip" data-kind="hacienda">Haciendas</button>
@@ -281,6 +283,7 @@ function renderList(){
  if(!list.length){const e=document.createElement('div');e.className='empty';e.textContent='No hay coincidencias con esa búsqueda.';box.appendChild(e)}
 }
 document.getElementById('searchBtn').onclick=()=>{query=document.getElementById('search').value;renderList();const found=allFeatures.find(r=>norm(r.name+' '+r.municipio).includes(norm(query)));if(query&&found){if(found.layer.getLatLng)map.setView(found.layer.getLatLng(),14);else map.fitBounds(found.layer.getBounds());showPanel(found.kind,found.properties,found.name,found.layer)}};
+document.getElementById('clearSearch').onclick=()=>{document.getElementById('search').value='';query='';renderList();document.getElementById('search').focus()};
 document.getElementById('search').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('searchBtn').click()});
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));b.classList.add('active');activeKind=b.dataset.kind==='all'?'all':b.dataset.kind==='pueblo'?'pueblo':'hacienda';renderList()});
 document.getElementById('closePanel').onclick=()=>document.getElementById('panel').classList.remove('open');
