@@ -1,0 +1,140 @@
+{
+  "hacienda:aguilera": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:aleman": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:alferez": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:aranjuez": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:arrazola": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:blanca": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:cacique": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:de rojas": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:del rosario": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:don lope": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:el trapiche": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:el vergel": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:guadalupe": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:guendulain": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:la pe": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:la soledad": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:mejia": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:molinos de lazo y ranchos anexos": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:san antonio buenavista": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:san isidro monjas": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:san jose del progreso": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:san nicolas quialan": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:santa gertrudis": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:santa rosa buenavista": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:soriano": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:taniche": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:tanive": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:tejas de morelos": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:valdeflores": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:xaaga": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:yaxe": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:zorita": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:poblete": {
+    "actuales": [],
+    "historicas": []
+  },
+  "hacienda:la compania ejutla": {
+    "actuales": [],
+    "historicas": []
+  },
+  "_nota": "Las haciendas con un enlace previo en el campo Foto tienen carpeta local preparada. Los enlaces externos de Foto no se utilizan; agregue las imágenes desde Git y registre aquí sus rutas."
+}
+
