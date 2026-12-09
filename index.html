@@ -35,7 +35,7 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
 .result{width:100%;display:flex;align-items:flex-start;gap:10px;text-align:left;background:transparent;border:0;border-radius:9px;padding:10px 9px;color:var(--ink)}
 .result:hover,.result.selected{background:#e8ece5}
 .dot{width:10px;height:10px;margin-top:5px;border-radius:50%;background:#ad7137;flex:none;box-shadow:0 0 0 3px #ad713720}
-.result.pueblo .dot{background:#607b70;box-shadow:0 0 0 3px #607b7020}
+.result.pueblo .dot{background:#607b70;border-radius:2px;transform:rotate(45deg);box-shadow:0 0 0 3px #607b7020}
 .result b{font-size:13px;font-weight:650;display:block}
 .result small{font-size:11px;color:var(--muted);display:block;margin-top:3px}
 .map-wrap{position:relative;min-width:0;min-height:0}
@@ -63,11 +63,16 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
 .folder-note code{display:block;margin-top:7px;overflow-wrap:anywhere;color:#375c4b;font-size:11px}
 .rights{font-size:11px;line-height:1.5;color:#59645d;background:#f2f4f0;border-radius:9px;padding:11px;margin-top:13px}
 .empty{font-size:12px;color:var(--muted);line-height:1.5;padding:10px 0}
+.feature-popup{max-height:300px;overflow:auto;min-width:190px;max-width:320px}
+.feature-popup strong{display:block;color:var(--pine);font-size:14px;margin-bottom:7px}
+.feature-popup table{border-collapse:collapse;width:100%;font-size:11px}
+.feature-popup th,.feature-popup td{text-align:left;vertical-align:top;padding:5px 6px;border-top:1px solid #e6e9e3;overflow-wrap:anywhere}
+.feature-popup th{color:#657169;font-weight:650;max-width:115px}
 .legend{position:absolute;z-index:400;bottom:20px;left:15px;background:#ffffffee;border-radius:10px;padding:11px 13px;box-shadow:var(--shadow);font-size:11px;color:#34423b}
 .legend strong{font-size:11px;display:block;margin-bottom:7px}
 .legend-row{display:flex;align-items:center;gap:8px;margin:5px 0}
 .legend-dot{width:10px;height:10px;border-radius:50%;background:#ad7137}
-.legend-dot.pueblo{background:#607b70}
+.legend-dot.pueblo{background:#607b70;border-radius:2px;transform:rotate(45deg)}
 .loading{position:absolute;z-index:700;inset:0;background:#f5f3edee;display:grid;place-items:center;text-align:center;color:var(--pine);font-family:Georgia,serif;font-size:20px}
 .loading.hide{display:none}
 @media(max-width:820px){.layout{grid-template-columns:1fr;grid-template-rows:minmax(250px,39vh) 1fr}.sidebar{grid-row:2;order:2;border-right:0;border-top:1px solid var(--line)}.map-wrap{grid-row:1;order:1}.brand{padding:14px 18px 12px}h1{font-size:22px;margin:5px 0}.brand p{font-size:12px}.tools{padding:11px 13px 9px}.summary{padding:8px 13px}.results{display:grid;grid-template-columns:1fr 1fr;align-content:start}.result-head{grid-column:1/-1}.map-title{top:10px}.panel{top:54px;bottom:10px;right:10px;width:min(360px,calc(100% - 20px))}.legend{bottom:10px;left:10px}}
@@ -78,9 +83,7 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
 <div class="layout">
 <aside class="sidebar">
   <header class="brand">
-    <div class="brand-kicker">Atlas histórico territorial</div>
-    <h1>Haciendas y pueblos</h1>
-    <p>Valles Centrales de Oaxaca · consulta espacial de cascos, pueblos y formas de tenencia de la tierra.</p>
+    <h1>Geoportal-Pueblos y cascos</h1>
   </header>
   <section class="tools" aria-label="Búsqueda y filtros">
     <div class="searchrow"><input id="search" type="search" placeholder="Buscar hacienda, pueblo o municipio" aria-label="Buscar en el geoportal"><button class="btn" id="searchBtn">Buscar</button></div>
@@ -121,7 +124,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const escURL=v=>String(v??'').replace(/\\/g,'/');
 const slug=v=>norm(v).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function val(p,...keys){for(const k of keys)if(p[k]!==undefined&&p[k]!==null&&String(p[k]).trim()!=='')return p[k];return ''}
-function markerIcon(kind){const color=kind==='pueblo'?'#607b70':'#ad7137';return L.divIcon({className:'',html:'<span style="display:block;width:15px;height:15px;border:2px solid #fff;border-radius:50%;background:'+color+';box-shadow:0 1px 5px #172b2466"></span>',iconSize:[15,15],iconAnchor:[7,7]})}
+function markerIcon(kind){const pueblo=kind==='pueblo';const color=pueblo?'#607b70':'#ad7137';const shape=pueblo?'border-radius:2px;transform:rotate(45deg);':'border-radius:50%;';return L.divIcon({className:'',html:'<span style="display:block;width:15px;height:15px;border:2px solid #fff;'+shape+'background:'+color+';box-shadow:0 1px 5px #172b2466"></span>',iconSize:[15,15],iconAnchor:[7,7]})}
 function openFeature(kind,f,layer){const p=f.properties||{}; const title=kind==='hacienda'?val(p,'Hacienda','hacienda')||'Hacienda sin nombre':val(p,'NOMGEO','nomgeo')||'Pueblo sin nombre'; map.setView(layer.getLatLng?layer.getLatLng():layer.getBounds().getCenter(),Math.max(map.getZoom(),13)); showPanel(kind,p,title)}
 function showPanel(kind,p,title){
  const el=document.getElementById('panel'),body=document.getElementById('panelBody');
@@ -151,13 +154,36 @@ function showPanel(kind,p,title){
  body.innerHTML=html;el.classList.add('open');
 }
 async function loadJSON(path){const res=await fetch(path);if(!res.ok)throw Error('No se pudo cargar '+path);return res.json()}
-function addLayer(kind,data){const group=L.geoJSON(data,{pointToLayer:(f,ll)=>L.marker(ll,{icon:markerIcon(kind)}),style:f=>({color:kind==='ejidos'?'#56825f':kind==='comunal'?'#7b5ba5':'#65736c',weight:1.2,fillColor:kind==='ejidos'?'#74a17d':kind==='comunal'?'#a78bc4':'#b7bdb6',fillOpacity:.25}),onEachFeature:(f,l)=>{if(kind==='hacienda'||kind==='pueblo'){const p=f.properties||{};const name=kind==='hacienda'?val(p,'Hacienda')||'Hacienda sin nombre':val(p,'NOMGEO')||'Pueblo sin nombre';const rec={kind,name,municipio:val(p,'Municipio','AMBITO'),properties:p,feature:f,layer:l};records[kind].push(rec);allFeatures.push(rec);l.on('click',()=>showPanel(kind,p,name));}}});return group}
+function propertyPopup(kind,p){
+ const preferred=kind==='distritos'?['Nombre','nombre','NOM_DIST','Distrito']:kind==='municipios'?['NOMGEO','NOM_MUN','Municipio','Nombre']:['NOM_NUC','NOM_EJIDO','MUNICIPIO','Nombre','NOMGEO'];
+ let title='Información de la capa';for(const k of preferred){if(p[k]){title=p[k];break}}
+ const rows=Object.entries(p).filter(([,v])=>v!==null&&v!==undefined&&String(v).trim()!=='').map(([k,v])=>'<tr><th>'+safe(k)+'</th><td>'+safe(v)+'</td></tr>').join('');
+ return '<div class="feature-popup"><strong>'+safe(title)+'</strong><table>'+rows+'</table></div>';
+}
+function addLayer(layerName,data){
+ const entityKind=layerName==='hacienda'?'hacienda':layerName==='pueblos'?'pueblo':null;
+ const group=L.geoJSON(data,{
+  pointToLayer:(f,ll)=>L.marker(ll,{icon:markerIcon(entityKind||layerName)}),
+  style:f=>({color:layerName==='ejidos'?'#56825f':layerName==='comunal'?'#7b5ba5':layerName==='municipios'?'#435a50':'#65736c',weight:1.2,fillColor:layerName==='ejidos'?'#74a17d':layerName==='comunal'?'#a78bc4':'#b7bdb6',fillOpacity:.25}),
+  onEachFeature:(f,l)=>{
+   const p=f.properties||{};
+   if(entityKind){
+    const name=entityKind==='hacienda'?val(p,'Hacienda')||'Hacienda sin nombre':val(p,'NOMGEO')||'Pueblo sin nombre';
+    const rec={kind:entityKind,name,municipio:val(p,'Municipio','AMBITO'),properties:p,feature:f,layer:l};
+    records[entityKind].push(rec);allFeatures.push(rec);l.on('click',()=>showPanel(entityKind,p,name));
+   }else{
+    l.bindPopup(propertyPopup(layerName,p),{maxWidth:360});
+   }
+  }
+ });
+ return group;
+}
 async function init(){
  const paths={distritos:'data/distritos.geojson',municipios:'data/municipios.geojson',ejidos:'data/ejidos.geojson',comunal:'data/comunal.geojson',pueblos:'data/pueblos.geojson',hacienda:'data/cascos_haciendas.geojson'};
  const names=Object.keys(paths);const loaded=await Promise.all(names.map(async k=>[k,await loadJSON(paths[k])]));
  for(const [k,d] of loaded){layers[k]=addLayer(k,d)}
  layers.distritos.addTo(map);layers.pueblos.addTo(map);layers.hacienda.addTo(map);
- L.control.layers({'Calles':streets,'Satélite':satellite},{'Distritos':layers.distritos,'Municipios':layers.municipios,'Ejidos':layers.ejidos,'Comunal':layers.comunal,'Pueblos':layers.pueblos,'Cascos de hacienda':layers.hacienda},{collapsed:true,position:'topright'}).addTo(map);
+ L.control.layers({'Calles':streets,'Satélite':satellite},{'Distritos':layers.distritos,'Municipios':layers.municipios,'Ejidos':layers.ejidos,'Comunal':layers.comunal,'Pueblos':layers.pueblos,'Cascos de hacienda':layers.hacienda},{collapsed:true,position:'topleft'}).addTo(map);
  const b=layers.distritos.getBounds();if(b.isValid())map.fitBounds(b,{padding:[24,24]});
  const gallery=await loadJSON('data/galerias-fotograficas.json').catch(()=>({}));
  window.galleryData=gallery;
