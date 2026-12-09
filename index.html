@@ -55,7 +55,22 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
 .detail b{color:#657169;font-weight:600}
 .detail span{overflow-wrap:anywhere}
 .gallery-item{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:9px 0 12px}
-.gallery-item img{width:100%;max-height:240px;object-fit:cover;display:block;background:#edf0eb}
+.gallery-item img{width:100%;max-height:240px;object-fit:cover;display:block;background:#edf0eb;cursor:zoom-in}
+.geo-marker-icon{background:transparent;border:0;overflow:visible}
+.geo-marker-core{position:absolute;left:50%;top:50%;width:15px;height:15px;transform:translate(-50%,-50%);border:2px solid #fff;border-radius:50%;background:#ad7137;box-shadow:0 1px 5px #172b2466}
+.geo-marker-core.pueblo{border-radius:2px;transform:translate(-50%,-50%) rotate(45deg);background:#607b70}
+.geo-marker-halo{display:none;position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);border:3px solid #ffd04a;border-radius:50%;background:#ffd04a55;box-shadow:0 0 0 4px #20282088;animation:marker-pulse 1.2s ease-in-out infinite}
+.geo-marker-icon.geo-marker-selected .geo-marker-halo{display:block}
+.geo-marker-icon.geo-marker-selected .geo-marker-core{width:19px;height:19px;border:3px solid #18241f;background:#d84232;box-shadow:0 0 0 2px #fff,0 2px 8px #0009;z-index:1}
+.geo-marker-icon.geo-marker-selected .geo-marker-core.pueblo{background:#228b67}
+@keyframes marker-pulse{0%,100%{transform:translate(-50%,-50%) scale(.92);opacity:.85}50%{transform:translate(-50%,-50%) scale(1.12);opacity:1}}
+.photo-lightbox{position:fixed;z-index:3000;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:#0c1715ef}
+.photo-lightbox.open{display:flex}
+.photo-lightbox figure{margin:0;max-width:94vw;max-height:92vh;display:flex;flex-direction:column;align-items:center;gap:12px}
+.photo-lightbox img{display:block;max-width:92vw;max-height:82vh;object-fit:contain;border-radius:10px;box-shadow:0 16px 56px #0008}
+.photo-lightbox figcaption{max-width:90vw;color:#fff;font-size:13px;text-align:center;line-height:1.45}
+.photo-lightbox-close{position:absolute;right:20px;top:18px;width:44px;height:44px;border:1px solid #ffffff70;border-radius:50%;background:#17231fe6;color:#fff;font-size:27px;line-height:1}
+.photo-lightbox-close:hover{background:#32453d}
 .gallery-caption{padding:9px 11px;font-size:12px;line-height:1.5}
 .badge{display:inline-block;border-radius:20px;background:#e8eee9;color:#345244;font-weight:700;font-size:10px;padding:4px 8px;margin-bottom:5px}
 .badge.historica{background:#f4ead9;color:#805923}
@@ -111,6 +126,10 @@ h1{font-family:Georgia,serif;font-size:27px;line-height:1.1;font-weight:500;marg
   <div class="loading" id="loading">Cargando cartografía…</div>
 </main>
 </div>
+<div class="photo-lightbox" id="photoLightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Fotografía ampliada">
+  <button class="photo-lightbox-close" id="photoLightboxClose" type="button" aria-label="Cerrar fotografía">×</button>
+  <figure><img id="photoLightboxImage" alt=""><figcaption id="photoLightboxCaption"></figcaption></figure>
+</div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const RIGHTS='La reproducción del material fotográfico incluido en este geoportal cuenta con la autorización de la Biblioteca de la Fundación Bustamante Vasconcelos, Fundación Cultural Bustamante Vasconcelos, A.C., emitida en respuesta a la solicitud realizada para este proyecto. El uso de las fotografías está sujeto a autorización previa. Para cualquier reproducción, publicación o uso distinto al contemplado en este proyecto, es necesario solicitar permiso directamente a la Fundación Cultural Bustamante Vasconcelos, A.C.';
@@ -119,15 +138,17 @@ L.control.zoom({position:'bottomright'}).addTo(map);
 const satellite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri'});
 const streets=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
 const layers={}, records={hacienda:[],pueblo:[]}, allFeatures=[];
-let photoIndexPromise=null,panelSequence=0;
+let photoIndexPromise=null,panelSequence=0,selectedLayer=null;
 const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const escURL=v=>String(v??'').replace(/\\/g,'/');
 const slug=v=>norm(v).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function val(p,...keys){for(const k of keys)if(p[k]!==undefined&&p[k]!==null&&String(p[k]).trim()!=='')return p[k];return ''}
-function markerIcon(kind){const pueblo=kind==='pueblo';const color=pueblo?'#607b70':'#ad7137';const shape=pueblo?'border-radius:2px;transform:rotate(45deg);':'border-radius:50%;';return L.divIcon({className:'',html:'<span style="display:block;width:15px;height:15px;border:2px solid #fff;'+shape+'background:'+color+';box-shadow:0 1px 5px #172b2466"></span>',iconSize:[15,15],iconAnchor:[7,7]})}
-function openFeature(kind,f,layer){const p=f.properties||{}; const title=kind==='hacienda'?val(p,'Hacienda','hacienda')||'Hacienda sin nombre':val(p,'NOMGEO','nomgeo')||'Pueblo sin nombre'; map.setView(layer.getLatLng?layer.getLatLng():layer.getBounds().getCenter(),Math.max(map.getZoom(),13)); showPanel(kind,p,title)}
-function showPanel(kind,p,title){
+function markerIcon(kind,selected=false){const pueblo=kind==='pueblo';return L.divIcon({className:'geo-marker-icon'+(selected?' geo-marker-selected':''),html:'<span class="geo-marker-halo"></span><span class="geo-marker-core '+(pueblo?'pueblo':'hacienda')+'"></span>',iconSize:selected?[42,42]:[22,22],iconAnchor:selected?[21,21]:[11,11]})}
+function emphasizeMarker(layer,kind){if(selectedLayer&&selectedLayer!==layer){const oldKind=selectedLayer.options.entityKind||'hacienda';selectedLayer.setIcon(markerIcon(oldKind));selectedLayer.setZIndexOffset(0)}selectedLayer=layer;if(layer){layer.setIcon(markerIcon(kind,true));layer.setZIndexOffset(1000)}}
+function openFeature(kind,f,layer){const p=f.properties||{}; const title=kind==='hacienda'?val(p,'Hacienda','hacienda')||'Hacienda sin nombre':val(p,'NOMGEO','nomgeo')||'Pueblo sin nombre'; map.setView(layer.getLatLng?layer.getLatLng():layer.getBounds().getCenter(),Math.max(map.getZoom(),13)); showPanel(kind,p,title,layer)}
+function showPanel(kind,p,title,featureLayer){
+ if(featureLayer)emphasizeMarker(featureLayer,kind);
  const requestId=++panelSequence;
  const el=document.getElementById('panel'),body=document.getElementById('panelBody');
  document.getElementById('panelType').textContent=kind==='hacienda'?'Casco de hacienda':'Pueblo';
@@ -199,7 +220,7 @@ function renderPhotoGallery(kind,title,actual,historical,index){
   items.sort((a,b)=>a.path.localeCompare(b.path,'es')).forEach(file=>{
    const filename=file.path.split('/').pop();
    const label=filename.replace(/\.[^.]+$/,'').replace(/_/g,' ');
-   target.insertAdjacentHTML('beforeend','<div class="gallery-item"><img loading="lazy" src="'+safe(urlFor(file.path))+'" alt="'+safe((isHistorical?'Fotografía histórica de ':'Fotografía actual de ')+title)+'"><div class="gallery-caption"><span class="badge '+(isHistorical?'historica':'')+'">'+(isHistorical?'Fotografía histórica':'Fotografía actual')+'</span><br>'+safe(label)+'</div></div>');
+   target.insertAdjacentHTML('beforeend','<div class="gallery-item"><img class="gallery-photo" tabindex="0" role="button" aria-label="Ampliar fotografía" loading="lazy" src="'+safe(urlFor(file.path))+'" alt="'+safe((isHistorical?'Fotografía histórica de ':'Fotografía actual de ')+title)+'"><div class="gallery-caption"><span class="badge '+(isHistorical?'historica':'')+'">'+(isHistorical?'Fotografía histórica':'Fotografía actual')+'</span><br>'+safe(label)+'</div></div>');
    if(isHistorical)target.insertAdjacentHTML('beforeend','<div class="rights">'+RIGHTS+'</div>');
   });
  };
@@ -224,14 +245,14 @@ function propertyPopup(kind,p){
 function addLayer(layerName,data){
  const entityKind=layerName==='hacienda'?'hacienda':layerName==='pueblos'?'pueblo':null;
  const group=L.geoJSON(data,{
-  pointToLayer:(f,ll)=>L.marker(ll,{icon:markerIcon(entityKind||layerName)}),
+  pointToLayer:(f,ll)=>L.marker(ll,{icon:markerIcon(entityKind||layerName),entityKind:entityKind||layerName,riseOnHover:true}),
   style:f=>({color:layerName==='ejidos'?'#56825f':layerName==='comunal'?'#7b5ba5':layerName==='municipios'?'#435a50':'#65736c',weight:1.2,fillColor:layerName==='ejidos'?'#74a17d':layerName==='comunal'?'#a78bc4':'#b7bdb6',fillOpacity:.25}),
   onEachFeature:(f,l)=>{
    const p=f.properties||{};
    if(entityKind){
     const name=entityKind==='hacienda'?val(p,'Hacienda')||'Hacienda sin nombre':val(p,'NOMGEO')||'Pueblo sin nombre';
     const rec={kind:entityKind,name,municipio:val(p,'Municipio','AMBITO'),properties:p,feature:f,layer:l};
-    records[entityKind].push(rec);allFeatures.push(rec);l.on('click',()=>showPanel(entityKind,p,name));
+    records[entityKind].push(rec);allFeatures.push(rec);l.on('click',()=>showPanel(entityKind,p,name,l));
    }else{
     l.bindPopup(propertyPopup(layerName,p),{maxWidth:360});
    }
@@ -256,13 +277,22 @@ function renderList(){
  const box=document.getElementById('results');box.innerHTML='<div class="result-head"><span>Registros</span><span id="resultCount"></span></div>';
  const list=allFeatures.filter(r=>(activeKind==='all'||r.kind===activeKind)&&(!query||norm(r.name+' '+r.municipio).includes(norm(query)))).sort((a,b)=>a.name.localeCompare(b.name,'es'));
  document.getElementById('resultCount').textContent=list.length+' resultados';
- list.slice(0,180).forEach(r=>{const b=document.createElement('button');b.className='result '+r.kind;b.innerHTML='<span class="dot"></span><span><b>'+safe(r.name)+'</b><small>'+safe(r.municipio||'Valles Centrales')+'</small></span>';b.onclick=()=>{if(r.layer.getLatLng)map.setView(r.layer.getLatLng(),14);else map.fitBounds(r.layer.getBounds());showPanel(r.kind,r.properties,r.name)};box.appendChild(b)});
+ list.slice(0,180).forEach(r=>{const b=document.createElement('button');b.className='result '+r.kind;b.innerHTML='<span class="dot"></span><span><b>'+safe(r.name)+'</b><small>'+safe(r.municipio||'Valles Centrales')+'</small></span>';b.onclick=()=>{if(r.layer.getLatLng)map.setView(r.layer.getLatLng(),14);else map.fitBounds(r.layer.getBounds());showPanel(r.kind,r.properties,r.name,r.layer)};box.appendChild(b)});
  if(!list.length){const e=document.createElement('div');e.className='empty';e.textContent='No hay coincidencias con esa búsqueda.';box.appendChild(e)}
 }
-document.getElementById('searchBtn').onclick=()=>{query=document.getElementById('search').value;renderList();const found=allFeatures.find(r=>norm(r.name+' '+r.municipio).includes(norm(query)));if(query&&found){if(found.layer.getLatLng)map.setView(found.layer.getLatLng(),14);else map.fitBounds(found.layer.getBounds());showPanel(found.kind,found.properties,found.name)}};
+document.getElementById('searchBtn').onclick=()=>{query=document.getElementById('search').value;renderList();const found=allFeatures.find(r=>norm(r.name+' '+r.municipio).includes(norm(query)));if(query&&found){if(found.layer.getLatLng)map.setView(found.layer.getLatLng(),14);else map.fitBounds(found.layer.getBounds());showPanel(found.kind,found.properties,found.name,found.layer)}};
 document.getElementById('search').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('searchBtn').click()});
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{document.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));b.classList.add('active');activeKind=b.dataset.kind==='all'?'all':b.dataset.kind==='pueblo'?'pueblo':'hacienda';renderList()});
 document.getElementById('closePanel').onclick=()=>document.getElementById('panel').classList.remove('open');
+let lightboxOrigin=null;
+function openPhotoLightbox(image){const lightbox=document.getElementById('photoLightbox'),largeImage=document.getElementById('photoLightboxImage');lightboxOrigin=image;largeImage.src=image.currentSrc||image.src;largeImage.alt=image.alt;document.getElementById('photoLightboxCaption').textContent=image.closest('.gallery-item')?.querySelector('.gallery-caption')?.innerText||image.alt;lightbox.classList.add('open');lightbox.setAttribute('aria-hidden','false');document.body.style.overflow='hidden';document.getElementById('photoLightboxClose').focus()}
+function closePhotoLightbox(){const lightbox=document.getElementById('photoLightbox');lightbox.classList.remove('open');lightbox.setAttribute('aria-hidden','true');document.getElementById('photoLightboxImage').removeAttribute('src');document.body.style.overflow='';if(lightboxOrigin){lightboxOrigin.focus();lightboxOrigin=null}}
+const panelBody=document.getElementById('panelBody');
+panelBody.addEventListener('click',e=>{const image=e.target.closest('.gallery-photo');if(image)openPhotoLightbox(image)});
+panelBody.addEventListener('keydown',e=>{const image=e.target.closest('.gallery-photo');if(image&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openPhotoLightbox(image)}});
+document.getElementById('photoLightboxClose').addEventListener('click',closePhotoLightbox);
+document.getElementById('photoLightbox').addEventListener('click',e=>{if(e.target.id==='photoLightbox')closePhotoLightbox()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('photoLightbox').classList.contains('open'))closePhotoLightbox()});
 init().catch(err=>{document.getElementById('loading').innerHTML='No se pudieron cargar los datos.<br><small>'+safe(err.message)+'<br>Abre el sitio mediante GitHub Pages o un servidor local.</small>';});
 </script>
 </body>
